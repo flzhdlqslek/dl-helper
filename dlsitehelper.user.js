@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DLsite 언어 고정 + 일본 이벤트 + 할인 배너만
 // @namespace    dlsite-locale-filter
-// @version      0.63.3
+// @version      0.64.0
 // @updateURL    https://raw.githubusercontent.com/flzhdlqslek/dl-helper/main/dlsitehelper.user.js
 // @downloadURL  https://raw.githubusercontent.com/flzhdlqslek/dl-helper/main/dlsitehelper.user.js
 // @description  (테스트중: 0.38~0.41 실제 폰 확인 전) 사이트 원래 화면은 그대로 두고: 언어 고정, 이벤트 페이지 자동 일본어, 할인 외 배너 숨김, 목록 할인·쿠폰 필터·성우 표시 (성능·태그 검색 최적화).
@@ -33,6 +33,8 @@
  *  10.5 play    DLsite Play(play.dlsite.com)에서 작품 숨기기(Play 자체 비표시)·♡(마이 리스트)·메모. Play에서는 이것만 돈다.
  *  11. boot     시작과 화면 변화 감시.
  *
+ * 0.64.0 (사용자 요청) zip-picker로 다 받은 작품을 Play 비표시에 자동으로 넣음 — 작업 현황 보드(RJ+Todo 1.2.1)가 Play localStorage `rjboard.codes`에 보드 품번을 적고, 여기서 읽어 /api/ignore에 합침.
+ *   - 요청: 새 품번이 있을 때만 GET 1 + POST 1(이미 보낸 품번 play.autoSent는 0). 바꾼 것: boot(Play 자동 숨기기, 새).  실제 Play 확인 전.
  * 0.63.3 (사용자 사진) 쿠폰·묶음 딱지와 사이트 딱지(おすすめ翻訳) 사이 4px, 언어 글자 전부 검정(카드·장바구니).
  *   - 요청 0. 바꾼 것: CSS만.
  * 0.63.2 (사용자 폰 지적) 카드 리뷰 수가 다음 줄로 내려가던 것 → 별점과 한 줄(사이 8px, 좁은 폰은 줄 전체를 살짝 줄임). CP(커플) 줄 없앰.
@@ -5254,6 +5256,23 @@ html.dlph-ed .dlpv{display:none}
   if (location.hostname === 'play.dlsite.com') { // 0.56.0 Play에 들어올 때마다 산 작품 목록을 이 스크립트 저장소에 옮겨 둔다(www 목록에서 흐리게). Play가 저장소를 늦게 채워서 두 번
     const sync = () => playDb.ownedIds().then((ids) => { if (ids && ids.length) { store.set('owned.ids', ids.join(',')); store.set('owned.t', Date.now()); } }).catch(() => {});
     setTimeout(sync, 4000); setTimeout(sync, 20000);
+  }
+  if (location.hostname === 'play.dlsite.com') { // 0.64.0 작업 현황 보드 확장이 적어 둔 품번(rjboard.codes = zip-picker로 다 받은 작품)을 Play 비표시에 자동으로 넣는다. 이미 보낸 품번(play.autoSent)은 요청 0, 새로 넣으면 한 번 새로고침
+    setTimeout(async () => {
+      try {
+        const sent = new Set(store.get('play.autoSent', []));
+        const fresh = JSON.parse(localStorage.getItem('rjboard.codes') || '[]').filter((c) => PLAY_ID.test(c) && !sent.has(c));
+        if (!fresh.length) return;
+        const owned = new Set((await playDb.ownedIds()) || []); // 산 작품만(Play 저장소가 아직 비었으면 다음에)
+        const mine = fresh.filter((c) => owned.has(c));
+        if (!mine.length) return;
+        const cur = ((await playApi('GET')) || {}).works || [];
+        const add = mine.filter((c) => !cur.includes(c));
+        if (add.length) { await playApi('POST', [...new Set([...cur, ...add])]); await playDb.setIgnore(add, []); }
+        store.set('play.autoSent', [...sent, ...mine]);
+        if (add.length) location.reload();
+      } catch (e) { /* 실패하면 다음에 다시 */ }
+    }, 5000);
   }
   if (location.hostname === 'play.dlsite.com') { playHide(); return; } // Play에서는 숨기기만(언어·목록 기능은 www.dlsite.com 전용)
   // 0.58.1 DLsite 기본 첫 화면(/, /home, /home-touch)은 바로 여성향(girls) 첫 화면으로(사용자 요청). 폰 주소(-touch)·폰 기기면 girls-touch
