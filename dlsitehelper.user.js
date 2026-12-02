@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DLsite 언어 고정 + 일본 이벤트 + 할인 배너만
 // @namespace    dlsite-locale-filter
-// @version      0.64.0
+// @version      0.64.1
 // @updateURL    https://raw.githubusercontent.com/flzhdlqslek/dl-helper/main/dlsitehelper.user.js
 // @downloadURL  https://raw.githubusercontent.com/flzhdlqslek/dl-helper/main/dlsitehelper.user.js
 // @description  (테스트중: 0.38~0.41 실제 폰 확인 전) 사이트 원래 화면은 그대로 두고: 언어 고정, 이벤트 페이지 자동 일본어, 할인 외 배너 숨김, 목록 할인·쿠폰 필터·성우 표시 (성능·태그 검색 최적화).
@@ -33,6 +33,7 @@
  *  10.5 play    DLsite Play(play.dlsite.com)에서 작품 숨기기(Play 자체 비표시)·♡(마이 리스트)·메모. Play에서는 이것만 돈다.
  *  11. boot     시작과 화면 변화 감시.
  *
+ * 0.64.1 (사용자 폰 지적) 상업·드라마 층 이벤트 화면에서 작품이 안 뜨던 것: 대상 site_group=girls 자동 추가를 이 층에선 안 함(cpLangFix).
  * 0.64.0 (사용자 요청) zip-picker로 다 받은 작품을 Play 비표시에 자동으로 넣음 — 작업 현황 보드(RJ+Todo 1.2.1)가 Play localStorage `rjboard.codes`에 보드 품번을 적고, 여기서 읽어 /api/ignore에 합침.
  *   - 요청: 새 품번이 있을 때만 GET 1 + POST 1(이미 보낸 품번 play.autoSent는 0). 바꾼 것: boot(Play 자동 숨기기, 새).  실제 Play 확인 전.
  * 0.63.3 (사용자 사진) 쿠폰·묶음 딱지와 사이트 딱지(おすすめ翻訳) 사이 4px, 언어 글자 전부 검정(카드·장바구니).
@@ -5543,7 +5544,7 @@ html.dlph-ed .dlpv{display:none}
     if (!route.isCampaign(location.pathname)) return;
     const u = new URL(location.href), has = (k) => [...u.searchParams.keys()].some((x) => x === k || x.startsWith(k + '['));
     const fl = floorOf(location.pathname);
-    const addLang = opt('koDefault') && !userOff.get(location.pathname).lang && !has('group2'), addFl = !!fl && !has('site_group');
+    const addLang = opt('koDefault') && !userOff.get(location.pathname).lang && !has('group2'), addFl = !!fl && !has('site_group') && !/^\/(?:girls|bl)-(?:pro|drama)\//.test(location.pathname); // 0.64.1 상업·드라마 층은 대상 girls를 붙이면 그 층 작품이 걸러져 빈 화면(추측, 폰 확인 전)
     if (!addLang && !addFl) return;
     try { if (sessionStorage.getItem('dlh_cplang') === location.href) return; sessionStorage.setItem('dlh_cplang', location.href); } catch (e) { return; }
     if (addFl) u.searchParams.set('site_group[0]', fl);
